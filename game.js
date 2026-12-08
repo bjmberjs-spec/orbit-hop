@@ -4,22 +4,38 @@
 
   // ---------- Platform adapter (CrazyGames SDK v3 only on crazygames domains) ----------
   const Platform = {
-    sdk: null, ready: false, adPlaying: false,
+    sdk: null, ready: false, adPlaying: false, loaded: false, sdkMute: false,
     init() {
       if (!/crazygames/.test(location.hostname)) return;
       const s = document.createElement('script');
       s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
-      s.onload = async () => { try { await window.CrazyGames.SDK.init(); this.sdk = window.CrazyGames.SDK; this.ready = true; } catch (e) {} };
+      s.onload = async () => {
+        try {
+          await window.CrazyGames.SDK.init(); this.sdk = window.CrazyGames.SDK; this.ready = true;
+          if (this.loaded) { try { this.sdk.game.loadingStop(); } catch (e) {} }
+          try {
+            const st = this.sdk.game.settings; this.sdkMute = !!(st && st.muteAudio); Sound.apply();
+            this.sdk.game.addSettingsChangeListener((ns) => { this.sdkMute = !!(ns && ns.muteAudio); Sound.apply(); });
+          } catch (e) {}
+        } catch (e) { /* stay offline */ }
+      };
       document.head.appendChild(s);
     },
+    loadingStop() { this.loaded = true; try { this.ready && this.sdk.game.loadingStop(); } catch (e) {} },
     gameplayStart() { try { this.ready && this.sdk.game.gameplayStart(); } catch (e) {} },
     gameplayStop() { try { this.ready && this.sdk.game.gameplayStop(); } catch (e) {} },
     happytime() { try { this.ready && this.sdk.game.happytime(); } catch (e) {} },
     midgameAd(done) {
       if (!this.ready) return done();
-      let fin = false;
+      let fin = false, started = false;
       const end = () => { if (fin) return; fin = true; this.adPlaying = false; Sound.setAdMute(false); done(); };
-      try { this.sdk.ad.requestAd('midgame', { adStarted: () => { this.adPlaying = true; Sound.setAdMute(true); }, adFinished: end, adError: end }); } catch (e) { end(); }
+      setTimeout(() => { if (!started) end(); }, 4000);   // never block the restart if no ad comes
+      try {
+        this.sdk.ad.requestAd('midgame', {
+          adStarted: () => { started = true; this.adPlaying = true; Sound.setAdMute(true); },
+          adFinished: end, adError: end
+        });
+      } catch (e) { end(); }
     }
   };
   Platform.init();
@@ -37,7 +53,7 @@
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination); this.apply();
     },
-    apply() { if (this.master) this.master.gain.value = (this.muted || this.adMuted) ? 0 : 0.5; },
+    apply() { if (this.master) this.master.gain.value = (this.muted || this.adMuted || Platform.sdkMute) ? 0 : 0.5; },
     setAdMute(m) { this.adMuted = m; this.apply(); },
     toggle() { this.muted = !this.muted; store.set('muted', this.muted); this.apply(); },
     tone(f, d, type = 'sine', v = 0.3, slide = 0, delay = 0) {
@@ -339,6 +355,7 @@
   if (/[?&]cover/.test(location.search)) { window.__cover = true; ship.flying = true; ship.on = null; ship.x = W / 2 + 30; ship.y = planets[0].y + 120; ship.dir = 1.2; for (let i = 0; i < 14; i++) trail.push({ x: W / 2 + 30 - Math.cos(1.2) * i * 6 - i * i * 0.15, y: planets[0].y + 120 - Math.sin(1.2) * i * 6, life: 0.5 - i * 0.03 }); }
   requestAnimationFrame(frame);
 
+  Platform.loadingStop();
   window.__orbit = { get state() { return state; }, get score() { return score; }, tap: () => press(),
     // test helper: angle from ship to the next unvisited planet vs current launch angle
     aimError() { if (!ship.on) return null; const n = planets.find(p => !p.visited && p !== ship.on); if (!n) return null; const a = ship.on.rot + ship.ang; const b = Math.atan2(n.y - ship.y, n.x - ship.x); let d = a - b; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; } };
