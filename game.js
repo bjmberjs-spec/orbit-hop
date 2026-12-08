@@ -1,4 +1,4 @@
-/* Orbit Hop — original game; all code, art and sound are generated procedurally. */
+/* Gravihop — original game; all code, art and sound are generated procedurally. */
 (() => {
   'use strict';
 
@@ -318,7 +318,7 @@
   }
 
   function hud() {
-    if (window.__cover) { text('ORBIT HOP', W / 2, H * 0.15, 60, '#ffd24a'); return; }
+    if (window.__cover) { text('GRAVIHOP', W / 2, H * 0.15, 60, '#ffd24a'); return; }
     // mute
     g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.arc(muteBtn.x, muteBtn.y, muteBtn.r, 0, 6.283); g.fill();
     const mx = muteBtn.x - 8, my = muteBtn.y; g.fillStyle = '#fff';
@@ -332,7 +332,7 @@
       text(String(score), W / 2, 90, 60);
       if (score === 0 && !ship.flying) text('TAP TO LAUNCH', W / 2, H * 0.5, 24, 'rgba(255,255,255,0.9)');
     } else if (state === 'title') {
-      text('ORBIT', W / 2, H * 0.2, 70, '#ffd24a'); text('HOP', W / 2, H * 0.2 + 64, 70);
+      text('GRAVI', W / 2, H * 0.2, 70, '#ffd24a'); text('HOP', W / 2, H * 0.2 + 64, 70);
       g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4); text('TAP TO START', W / 2, H * 0.5, 28); g.globalAlpha = 1;
       text('Launch to the next planet.', W / 2, H * 0.5 + 38, 16, 'rgba(255,255,255,0.85)');
       text('Gravity bends your path!', W / 2, H * 0.5 + 60, 16, 'rgba(255,255,255,0.85)');
